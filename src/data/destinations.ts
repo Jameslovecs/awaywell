@@ -369,7 +369,7 @@ export const guides: Record<string, Guide> = {
   },
 };
 export const imagePath = (d: Destination) =>
-  `${import.meta.env.BASE_URL}images/${['lisbon', 'tokyo', 'paris', 'mexico', 'barcelona', 'newyork', 'vancouver', 'london'].includes(d.image) ? d.image : 'lisbon'}.jpg`;
+  `${import.meta.env.BASE_URL}images/${['lisbon', 'tokyo', 'paris', 'mexico', 'barcelona', 'newyork', 'vancouver', 'london'].includes(d.image) ? d.image + '.jpg' : 'anywhere.svg'}`;
 export const interests = [
   'Culture',
   'Food',

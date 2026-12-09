@@ -40,3 +40,5 @@ The Tokyo image additionally uses `crop=top` to retain the full Tokyo Tower.
 
 Full CDN source URLs follow the form
 `https://images.unsplash.com/{asset-ID}?w=1200&h=800&q=75&fit=crop&auto=format&fm=jpg`.
+
+`public/images/anywhere.svg` is an original geometric landscape illustration, covered by the repository MIT license. It is used for custom destinations and does not depict a specific real location.

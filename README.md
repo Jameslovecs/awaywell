@@ -59,7 +59,7 @@ See [setup and deployment](docs/SETUP.md), [architecture](docs/ARCHITECTURE.md),
 - **No OAuth calendar sync, hotel/airline loyalty login, credit-card account integration, or lounge-entry verification.** Calendar imports are snapshots. Card numbers and account passwords are never needed.
 - **No cloud account or cross-device sync.** Each browser/origin has its own local data. Use backups or shared snapshots to move information. The primary app and GitHub Pages mirror have separate browser storage.
 - **No generative-AI service.** Planning uses transparent rules and researched starter content. Learning/social features help find external activities; there is no internal social network, attendance verification, or live event inventory.
-- Eight cities include authored guides. Other cities support the same planning tools with generic starter ideas. Photos for custom destinations are explicitly inspiration, not verified photos of that place.
+- Eight cities include authored guides. Other cities support the same planning tools with generic starter ideas. Custom destinations use an abstract illustration rather than a photo of a different city.
 - Weather is available only within the forecast horizon. Currency conversions are reference rates, not guaranteed card/payment rates. Prices must be entered in the trip's planning currency.
 - Calendar imports expand the next 18 months and are capped at 3 MB / 10,000 events / 50,000 recurrence iterations. Unknown calendar timezones are flagged. Availability treats travel days as full days and does not know public holidays.
 - Trips support up to 61 calendar days, 20 adults, and 10 rooms. Child/infant fares must be checked with the provider.
