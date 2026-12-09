@@ -27,7 +27,7 @@ self.addEventListener('fetch',event=>{
  if(event.request.mode==='navigate'){
   event.respondWith(fetch(event.request).then(response=>{if(response.ok){const copy=response.clone();caches.open(CACHE).then(cache=>cache.put(new URL('./index.html',self.location.href),copy));}return response;}).catch(()=>caches.match(new URL('./index.html',self.location.href))));return;
  }
- if(ASSETS.some(p=>new URL(p,self.location.href).href===url.href))event.respondWith(caches.match(event.request).then(cached=>cached||fetch(event.request)));
+ if(ASSETS.some(p=>new URL(p,self.location.href).href===url.href))event.respondWith(caches.match(event.request,{ignoreVary:true}).then(cached=>cached||fetch(event.request)));
 });
 `,
 );

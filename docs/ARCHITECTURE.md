@@ -28,7 +28,7 @@ A quote total is `base price × units + total extras`. Flight units are adult ro
 
 `ical.js` expands recurring events, EXDATE and overrides. Embedded VTIMEZONE definitions are registered. Transparent and cancelled events are excluded. Travel windows are inclusive calendar dates; busy events have exclusive end instants. Availability ranks by overlap count and then number of normal workdays needed, with configurable days off.
 
-Imports are snapshots, not syncing subscriptions. A changed source calendar should be cleared and re-imported. Events without embedded timezone definitions produce a warning and fall back to local interpretation. Import bounds are enforced to protect the browser from excessive expansion.
+Imports are snapshots, not syncing subscriptions. A changed source calendar should be cleared and re-imported. Events without embedded timezone definitions produce a warning and fall back to local interpretation. Import bounds are enforced to protect the browser from excessive expansion. Timed exports are anchored to UTC using the destination timezone when known; invalid zones and nonexistent DST wall times stay floating with a verification note.
 
 ## Security boundaries
 

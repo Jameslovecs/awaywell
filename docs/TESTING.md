@@ -2,7 +2,7 @@
 
 ## Automated checks
 
-Run `npm run check` for strict TypeScript and the full automated suite. The suite contains **32 passing tests**:
+Run `npm run check` for strict TypeScript and the full automated suite. The suite contains **36 passing tests**:
 
 - Date arithmetic across daylight-saving and year boundaries.
 - Validated trip creation, date limits and non-finite amount rejection.
@@ -29,6 +29,9 @@ Verified in the in-app Chromium browser during release preparation:
 - Mobile 390 × 844: overview, horizontally scrolling trip navigation, packing and the creation wizard; document width equals viewport width.
 - Worldwide destination lookup returns Reykjavik and its airport from the real geocoding service.
 - Keyboard focus, accessible control labels and native modal dialogs inspected in the browser accessibility tree.
+
+- Production offline regression: stopped the local production server (connection refused), reloaded the app, then checked and filtered a packing item successfully. Fixed static-cache matching for hosts that vary script responses by Origin. Four automated worker tests cover this regression, offline navigation, third-party request exclusion, and scoped cache cleanup.
+- Public HTTPS launch: both primary Site and GitHub Pages returned HTTP 200 without authentication. On the public Site, an itinerary share link opened as a preview and saved an independent local copy; the real currency converter returned a dated EUR/USD result.
 
 ## External data smoke checks
 
