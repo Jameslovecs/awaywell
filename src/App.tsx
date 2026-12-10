@@ -5,29 +5,21 @@ import {
   CalendarDays,
   Car,
   Check,
-  Compass,
   Copy,
   Download,
-  ExternalLink,
   LayoutDashboard,
-  Leaf,
-  LockKeyhole,
   Luggage,
-  Menu,
   MoreHorizontal,
   Plane,
   Plus,
   Printer,
   Search,
-  Settings2,
   Share2,
-  Sparkles,
   Wallet,
   X,
   MapPin,
   Pencil,
   Trash2,
-  Heart,
 } from 'lucide-react';
 import {
   emptyStore,
@@ -55,6 +47,9 @@ import { CalendarPage } from './components/CalendarPage';
 import { Settings } from './components/Settings';
 import { Airport } from './components/Airport';
 import { Overview } from './components/Overview';
+import { TravelSearch, type FlightSelection } from './components/TravelSearch';
+import type { SearchRequest, HotelOption } from './lib/search-model';
+import { resolveAirport } from './lib/quick-entry';
 const tabs = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
   { id: 'flights', label: 'Flights', icon: Plane },
@@ -94,10 +89,10 @@ export default function App() {
   const [store, setStore] = useState<AppStore>(initial.data);
   const [storageError, setStorageError] = useState(initial.error);
   const [saveBlocked, setSaveBlocked] = useState(!!initial.error);
-  const [page, setPage] = useState('trips');
+  const [page, setPage] = useState('search');
+  const [searchSeed, setSearchSeed] = useState<SearchRequest | undefined>();
   const [activeId, setActiveId] = useState('');
   const [tab, setTab] = useState('overview');
-  const [menu, setMenu] = useState(false);
   const [form, setForm] = useState<{
     destination?: Destination;
     dates?: { start: string; end: string };
@@ -154,9 +149,14 @@ export default function App() {
         setActiveId(params.get('trip') || '');
         setTab(tabs.some((t) => t.id === params.get('tab')) ? params.get('tab')! : 'overview');
         setPage('trip');
-      } else if (hash === 'calendar' || hash === 'settings') {
+      } else if (
+        hash === 'calendar' ||
+        hash === 'settings' ||
+        hash === 'trips' ||
+        hash === 'search'
+      ) {
         setPage(hash);
-      } else setPage('trips');
+      } else setPage('search');
     }
     readHash();
     window.addEventListener('hashchange', readHash);
@@ -175,7 +175,6 @@ export default function App() {
     return () => window.removeEventListener('storage', onStorage);
   }, []);
   function navigate(next: string, id?: string, nextTab = 'overview') {
-    setMenu(false);
     setMore(false);
     setWeatherState('');
     if (next === 'trip') {
@@ -185,7 +184,7 @@ export default function App() {
       history.replaceState(null, '', `#trip=${id || activeId}&tab=${nextTab}`);
     } else {
       setPage(next);
-      history.replaceState(null, '', next === 'trips' ? location.pathname : `#${next}`);
+      history.replaceState(null, '', next === 'search' ? location.pathname : `#${next}`);
     }
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
@@ -209,7 +208,7 @@ export default function App() {
     setStore((s) => ({ ...s, trips: [...s.trips, t] }));
     setForm(null);
     navigate('trip', t.id);
-    notify('Your trip is ready. Make it your own.');
+    notify('Trip saved.');
   }
   function example() {
     const existing = store.trips.find((t) => t.demo);
@@ -229,7 +228,7 @@ export default function App() {
         currency: store.preferences.currency,
         pace: 'balanced',
         interests: ['Culture', 'Food', 'Learning'],
-        title: 'A slower kind of Lisbon',
+        title: 'Lisbon trip',
       },
       store.preferences,
       true,
@@ -251,6 +250,78 @@ export default function App() {
     };
     addTrip(copy);
     notify('Trip duplicated. Quotes and expenses start fresh.');
+  }
+  function saveSearchTrip(q: SearchRequest, flight?: FlightSelection, hotel?: HotelOption) {
+    const airport = resolveAirport(q.destinationAirport);
+    const known = destinations.find(
+      (d) =>
+        d.airport === q.destinationAirport || d.name.toLowerCase() === q.destination.toLowerCase(),
+    );
+    const destination: Destination = known
+      ? { ...known, airport: q.destinationAirport || known.airport }
+      : {
+          id: `custom-${uid()}`,
+          name: q.destination,
+          country: airport?.country || '',
+          airport: q.destinationAirport,
+          lat: airport?.lat || 0,
+          lon: airport?.lon || 0,
+          timezone: 'UTC',
+          currency: q.currency,
+          image: '',
+          tagline: '',
+        };
+    const t = newTrip(
+      {
+        destination,
+        origin: q.origin,
+        start: q.start,
+        end: q.end,
+        travelers: q.adults,
+        rooms: q.rooms,
+        budget: 0,
+        currency: q.currency,
+        pace: store.preferences.pace,
+        interests: [],
+        title: `${q.destination} trip`,
+      },
+      store.preferences,
+    );
+    t.search = q;
+    t.activities = [];
+    t.notes = `Hotel dates: ${q.checkIn} to ${q.checkOut}. ${q.area ? 'Preferred area: ' + q.area + '. ' : ''}Search quotes are not bookings. Confirm passenger pricing, room availability, taxes and conditions before including quotes in your budget.${known ? '' : ' Destination timezone is not yet verified; choose the correct timezone when editing trip details.'}`;
+    if (flight)
+      t.offers.push({
+        id: uid(),
+        kind: 'flight',
+        name: `${flight.outbound.segments[0].airline} round trip`,
+        price: flight.inbound.price || 0,
+        fees: 0,
+        units: 1,
+        url: flight.inbound.sourceUrl || flight.outbound.sourceUrl,
+        notes: `${q.adults} adults searched. Quote basis must be confirmed with the provider. Outbound: ${flight.outbound.segments.map((s) => `${s.flightNumber} ${s.departureAirport} ${s.departure} to ${s.arrivalAirport} ${s.arrival}`).join('; ')}. Return: ${flight.inbound.segments.map((s) => `${s.flightNumber} ${s.departureAirport} ${s.departure} to ${s.arrivalAirport} ${s.arrival}`).join('; ')}.`,
+        selected: false,
+        booked: false,
+        addedAt: new Date().toISOString(),
+      });
+    if (hotel)
+      t.offers.push({
+        id: uid(),
+        kind: 'stay',
+        name: hotel.name,
+        price: hotel.total || 0,
+        fees: 0,
+        units: 1,
+        url: hotel.url,
+        notes: `${q.checkIn} to ${q.checkOut}. Rate is for 1 room, ${hotel.occupancy} adults. Requested ${q.rooms} rooms; full group availability and price require confirmation. ${hotel.taxesIncluded ? 'Listed taxes and fees included.' : 'Tax inclusion not confirmed.'}`,
+        selected: false,
+        booked: false,
+        addedAt: new Date().toISOString(),
+      });
+    addTrip(t);
+    notify(
+      'Trip saved. Search quotes are in Flights and Stays; confirm totals before adding them to your budget.',
+    );
   }
   async function loadWeather() {
     if (!active) return;
@@ -280,160 +351,69 @@ export default function App() {
   );
   return (
     <>
+      {import.meta.env.MODE === 'qa-fixtures' && (
+        <div
+          role="status"
+          style={{
+            background: '#892e28',
+            color: 'white',
+            padding: '12px 20px',
+            textAlign: 'center',
+          }}
+        >
+          LOCAL QA — synthetic flight and hotel data. Not live offers.
+        </div>
+      )}
       <a className="skip-link" href="#main-content">
         Skip to content
       </a>
-      <div
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') setMenu(false);
-        }}
-        className={`app-shell ${menu ? 'menu-open' : ''}`}
-      >
-        <aside id="sidebar" className="sidebar">
-          <button
-            className="icon-button close-mobile-menu"
-            aria-label="Close navigation"
-            onClick={() => setMenu(false)}
-          >
-            <X size={20} />
-          </button>
+      <div className="app-shell booking-shell">
+        <header className="site-header">
           <button
             className="brand-button"
-            onClick={() => navigate('trips')}
+            onClick={() => {
+              setSearchSeed(undefined);
+              navigate('search');
+            }}
             aria-label="Awaywell home"
           >
             <Brand />
           </button>
-          <div className="sidebar-tagline">YOUR TIME AWAY, WELL PLANNED.</div>
-          <button
-            className="button primary new-trip"
-            onClick={() => {
-              setForm({});
-              setMenu(false);
-            }}
-          >
-            <Plus size={18} />
-            Plan a trip
-          </button>
-          <nav className="primary-nav" aria-label="Main navigation">
+          <nav aria-label="Main navigation">
+            <button
+              className={page === 'search' ? 'active' : ''}
+              onClick={() => {
+                setSearchSeed(undefined);
+                navigate('search');
+              }}
+            >
+              Search travel
+            </button>
             <button
               className={page === 'trips' || page === 'trip' ? 'active' : ''}
               onClick={() => navigate('trips')}
             >
-              <Compass size={20} />
-              My trips{store.trips.length > 0 && <span>{store.trips.length}</span>}
+              My trips
             </button>
             <button
               className={page === 'calendar' ? 'active' : ''}
               onClick={() => navigate('calendar')}
             >
-              <CalendarDays size={20} />
-              My calendar
+              Calendar
             </button>
             <button
               className={page === 'settings' ? 'active' : ''}
               onClick={() => navigate('settings')}
             >
-              <Settings2 size={20} />
               Preferences
             </button>
           </nav>
-          {store.trips.length > 0 && (
-            <div className="sidebar-trips">
-              <p className="eyebrow">ON THE HORIZON</p>
-              {[...store.trips]
-                .filter((t) => t.end >= today())
-                .slice(-4)
-                .reverse()
-                .map((t) => (
-                  <button
-                    key={t.id}
-                    className={page === 'trip' && activeId === t.id ? 'active' : ''}
-                    onClick={() => navigate('trip', t.id)}
-                  >
-                    <img src={imagePath(t.destination)} alt="" />
-                    <span>
-                      <strong>{t.destination.name}</strong>
-                      <small>
-                        {prettyDate(t.start)} – {prettyDate(t.end)}
-                      </small>
-                    </span>
-                  </button>
-                ))}
-            </div>
-          )}
-          <div className="sidebar-bottom">
-            <div className="sidebar-note">
-              <Leaf size={20} />
-              <p>
-                More moments.
-                <br />
-                Fewer open tabs.
-              </p>
-            </div>
-            <div className="local-status">
-              <LockKeyhole size={14} />
-              <span>Saved on this device</span>
-            </div>
-            <button className="profile-button" onClick={() => navigate('settings')}>
-              <span>
-                {store.preferences.name ? store.preferences.name.slice(0, 1).toUpperCase() : 'A'}
-              </span>
-              <div>
-                <strong>{store.preferences.name || 'Your travel space'}</strong>
-                <small>No account needed</small>
-              </div>
-              <Settings2 size={16} />
-            </button>
-          </div>
-        </aside>
-        {menu && (
-          <button
-            className="menu-scrim"
-            aria-label="Close navigation"
-            onClick={() => setMenu(false)}
-          />
-        )}
+          <span className="header-save">
+            <Check size={14} />
+            {storageError ? 'Check storage' : 'Saved on this device'}
+          </span>
+        </header>
         <div className="main-shell">
-          <header className="topbar">
-            <div className="inline">
-              <button
-                className="icon-button mobile-menu"
-                onClick={() => setMenu(!menu)}
-                aria-label="Open navigation"
-                aria-expanded={menu}
-                aria-controls="sidebar"
-              >
-                <Menu size={22} />
-              </button>
-              <span className="breadcrumbs">
-                <button onClick={() => navigate('trips')}>My travel space</button>
-                <span>/</span>
-                <strong>
-                  {page === 'trip' && active
-                    ? active.destination.name
-                    : page === 'calendar'
-                      ? 'My calendar'
-                      : page === 'settings'
-                        ? 'Preferences'
-                        : 'My trips'}
-                </strong>
-              </span>
-            </div>
-            <div className="topbar-right">
-              <span className="save-label">
-                <Check size={14} />
-                {storageError ? 'Check storage' : 'Local auto-save'}
-              </span>
-              <button
-                className="avatar"
-                onClick={() => navigate('settings')}
-                aria-label="Preferences"
-              >
-                {store.preferences.name?.slice(0, 1).toUpperCase() || 'A'}
-              </button>
-            </div>
-          </header>
           <main id="main-content" tabIndex={-1}>
             {offline && (
               <div className="notice" role="status">
@@ -449,58 +429,44 @@ export default function App() {
                 </button>
               </div>
             )}
+            {page === 'search' && (
+              <TravelSearch
+                preferences={store.preferences}
+                onPreferences={(preferences) =>
+                  setStore((s) => ({ ...s, preferences: preferencesSchema.parse(preferences) }))
+                }
+                seed={searchSeed}
+                onCalendar={() => navigate('calendar')}
+                onSave={saveSearchTrip}
+              />
+            )}
             {page === 'trips' && (
               <>
                 <div className="home-heading">
                   <div>
-                    <p className="eyebrow">A LITTLE SOMETHING TO LOOK FORWARD TO</p>
-                    <h1>
-                      {store.preferences.name
-                        ? `Where to next, ${store.preferences.name}?`
-                        : 'Make room for your next adventure.'}
-                    </h1>
-                    <p className="muted">All the little details. One lovely trip.</p>
+                    <h1>My trips</h1>
+                    <p className="muted">Your saved plans and shortlists.</p>
                   </div>
-                  <span className="home-spark">
-                    <Sparkles size={25} />
-                  </span>
+                  <button className="button secondary" onClick={() => setForm({})}>
+                    Add a trip manually
+                  </button>
                 </div>
                 {!store.trips.length && (
-                  <section
-                    className="welcome-hero"
-                    style={{
-                      backgroundImage: `linear-gradient(90deg,rgba(17,44,39,.85),rgba(17,44,39,.18)),url(${imagePath(destinations[0])})`,
-                    }}
-                  >
-                    <div>
-                      <span className="hero-kicker">
-                        <span /> LESS PLANNING. MORE BEING THERE.
-                      </span>
-                      <h2>
-                        Your time away,
-                        <br />
-                        <em>well planned.</em>
-                      </h2>
-                      <p>
-                        From finding a free weekend to that final suitcase check. A thoughtful place
-                        for every part of your trip.
-                      </p>
-                      <div className="inline wrap">
-                        <button className="button lime" onClick={() => setForm({})}>
-                          <Plus size={18} />
-                          Plan my first trip
+                  <Empty
+                    title="No saved trips yet"
+                    action={
+                      <div className="inline">
+                        <button className="button primary" onClick={() => navigate('search')}>
+                          Search flights and hotels
                         </button>
-                        <button className="hero-example" onClick={example}>
+                        <button className="button secondary" onClick={example}>
                           Explore an example
-                          <ExternalLink size={15} />
                         </button>
                       </div>
-                    </div>
-                    <div className="hero-location">
-                      <MapPin size={14} />
-                      Lisbon, Portugal
-                    </div>
-                  </section>
+                    }
+                  >
+                    Search a trip and save your choices here.
+                  </Empty>
                 )}
                 {store.trips.length > 0 && (
                   <>
@@ -589,63 +555,8 @@ export default function App() {
                     )}
                   </>
                 )}
-                <SectionHeading
-                  eyebrow="A LITTLE INSPIRATION"
-                  title="Somewhere that feels like you."
-                  description="Choose a destination. We’ll help with the details."
-                  action={
-                    <button className="text-link" onClick={() => setForm({})}>
-                      Explore all destinations
-                    </button>
-                  }
-                />
-                <div className="inspiration-grid">
-                  {[destinations[0], destinations[1], destinations[2], destinations[6]].map((d) => (
-                    <button
-                      className="inspiration-card"
-                      key={d.id}
-                      onClick={() => setForm({ destination: d })}
-                    >
-                      <img src={imagePath(d)} alt={`${d.name} cityscape`} loading="lazy" />
-                      <div>
-                        <span>{d.country}</span>
-                        <h3>{d.name}</h3>
-                        <p>{d.tagline}</p>
-                      </div>
-                      <span className="destination-save">
-                        <Plus size={18} />
-                      </span>
-                    </button>
-                  ))}
-                </div>
-                <div className="home-features">
-                  <div>
-                    <CalendarDays size={23} />
-                    <h3>Find the time.</h3>
-                    <p>Bring your calendar. Find a window that actually works.</p>
-                    <button className="text-link" onClick={() => navigate('calendar')}>
-                      Find my free dates
-                    </button>
-                  </div>
-                  <div>
-                    <Wallet size={23} />
-                    <h3>See the whole picture.</h3>
-                    <p>Compare all-in quotes, keep your budget in view.</p>
-                    <button className="text-link" onClick={example}>
-                      Try an example trip
-                    </button>
-                  </div>
-                  <div>
-                    <Heart size={23} />
-                    <h3>Make it yours.</h3>
-                    <p>Your pace, your essentials, your kind of good day.</p>
-                    <button className="text-link" onClick={() => navigate('settings')}>
-                      Set my preferences
-                    </button>
-                  </div>
-                </div>
                 <footer className="page-footer">
-                  <span>Made for getting out there.</span>
+                  <span>Awaywell travel planner</span>
                   <div>
                     <span>Free · No account · No ads</span>
                     <External href="https://github.com/Jameslovecs/awaywell">Open source</External>
@@ -657,17 +568,11 @@ export default function App() {
               <>
                 {active.demo && (
                   <div className="demo-banner">
-                    <Sparkles size={15} />
-                    You’re exploring an example. Change anything, or start your own trip.
+                    Example trip. These are planning ideas, not reservations.
                     <button onClick={() => setForm({})}>Plan my trip</button>
                   </div>
                 )}
-                <section
-                  className="trip-hero"
-                  style={{
-                    backgroundImage: `linear-gradient(90deg,rgba(17,37,35,.82),rgba(17,37,35,.12)),url(${imagePath(active.destination)})`,
-                  }}
-                >
+                <section className="trip-hero trip-summary">
                   <div>
                     <p className="hero-kicker">
                       <MapPin size={14} />
@@ -692,6 +597,31 @@ export default function App() {
                     </div>
                   </div>
                   <div className="hero-actions">
+                    <button
+                      onClick={() => {
+                        setSearchSeed(
+                          active.search || {
+                            mode: 'both',
+                            origin: active.origin,
+                            destinationAirport: active.destination.airport,
+                            destination: active.destination.name,
+                            area: '',
+                            start: active.start,
+                            end: active.end,
+                            checkIn: active.start,
+                            checkOut: active.end,
+                            adults: Math.min(active.travelers, 9),
+                            rooms: Math.min(active.rooms, 4),
+                            currency: active.currency,
+                            preferences: store.preferences.search,
+                          },
+                        );
+                        navigate('search');
+                      }}
+                    >
+                      <Search size={16} />
+                      Find flights and hotels
+                    </button>
                     <button onClick={shareTrip}>
                       <Share2 size={16} />
                       Share itinerary

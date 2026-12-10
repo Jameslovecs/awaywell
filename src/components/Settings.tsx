@@ -6,6 +6,7 @@ import { networks } from '../data/destinations';
 import { downloadFile, parseBackup } from '../lib/sharing';
 import { today } from '../lib/dates';
 import { External, Field, Modal, SectionHeading } from './UI';
+import { SearchPreferences } from './SearchPreferences';
 export function Settings({
   store,
   onPreferences,
@@ -52,10 +53,53 @@ export function Settings({
   return (
     <>
       <SectionHeading
-        eyebrow="A LITTLE MORE YOU"
-        title="Your travel defaults."
-        description="Small preferences that make every new trip feel more like yours. Changes save automatically on this device."
+        title="Preferences"
+        description="Defaults for your next search. Changes save on this device."
       />
+      <section className="panel saved-search-preferences">
+        <h2>Flight and hotel preferences</h2>
+        <SearchPreferences
+          value={p.search}
+          onChange={(search) => onPreferences({ ...p, search })}
+        />
+        <label className="inline">
+          <input
+            type="checkbox"
+            checked={p.learnFromChoices}
+            onChange={(e) => onPreferences({ ...p, learnFromChoices: e.target.checked })}
+          />
+          Improve ranking from my saved choices
+        </label>
+        <p className="small muted">
+          After you save the same airline or hotel on two searches, it receives a small ranking
+          boost. Your explicit requirements always come first. This history stays on this device.
+        </p>
+        {p.choices.length > 0 && (
+          <details>
+            <summary>Saved choice history ({p.choices.length})</summary>
+            <ul>
+              {p.choices
+                .slice(-10)
+                .reverse()
+                .map((c) => (
+                  <li key={c.id}>
+                    {c.kind === 'flight' ? 'Airline' : 'Hotel'}: {c.label} ·{' '}
+                    {new Date(c.selectedAt).toLocaleDateString()}
+                  </li>
+                ))}
+            </ul>
+            <button
+              className="button secondary"
+              onClick={() => {
+                onPreferences({ ...p, choices: [] });
+                notify('Preference history cleared. Your saved trips are unchanged.');
+              }}
+            >
+              Clear preference history
+            </button>
+          </details>
+        )}
+      </section>
       <div className="two-column">
         <section className="panel install-card">
           <h3>Take Awaywell with you.</h3>
@@ -278,18 +322,22 @@ export function Settings({
       <section className="privacy-card">
         <ShieldCheck size={26} />
         <div>
-          <h3>Private by default. Clear by design.</h3>
+          <h3>Data and privacy</h3>
           <p>
-            Your trips and imported calendar stay in your browser. City searches send the city query
-            to Open-Meteo / GeoNames. Weather loads only when you request it and sends destination
-            coordinates to Open-Meteo. Currency conversion sends only the currency pair to
-            Frankfurter; amounts are calculated locally. External search links send the trip details
-            needed for that search. Shared links contain itinerary data in the URL fragment, which
-            is readable by anyone you send the link to. No analytics, ads, tracking pixels or
-            payment collection.
+            Your saved trips, preference history and imported calendar stay in your browser. When
+            you search flights or hotels, the route, dates, group size, area and relevant filters
+            are sent through Awaywell’s server to SerpApi. Calendar events, names, packing lists and
+            saved choice history are not sent. City searches send the city query to Open-Meteo /
+            GeoNames. Weather loads only when you request it and sends destination coordinates to
+            Open-Meteo. Currency conversion sends only the currency pair to Frankfurter; amounts are
+            calculated locally. External search links send the trip details needed for that search.
+            Shared links contain itinerary data in the URL fragment, which is readable by anyone you
+            send the link to. No analytics, ads, tracking pixels or payment collection.
           </p>
           <p>
-            Weather: <External href="https://open-meteo.com/">Open-Meteo</External> · City data:{' '}
+            Travel search: <External href="https://serpapi.com/">SerpApi</External> · Airport data:{' '}
+            <External href="https://ourairports.com/data/">OurAirports</External> · Weather:{' '}
+            <External href="https://open-meteo.com/">Open-Meteo</External> · City data:{' '}
             <External href="https://www.geonames.org/">GeoNames</External> · Photos:{' '}
             <External href="https://github.com/Jameslovecs/awaywell/blob/main/docs/IMAGE-CREDITS.md">
               Unsplash credits
@@ -298,8 +346,8 @@ export function Settings({
           </p>
           <p className="fineprint">
             This free public edition uses Open-Meteo's non-commercial service. Forecasts and
-            searches can be rate-limited; your saved trip works without them. There is no
-            generative-AI or live booking service connected.
+            searches can be rate-limited; your saved trip works without them. Recommendations use
+            explicit filters and ranking rules. Booking and payment happen on the provider’s site.
           </p>
         </div>
       </section>

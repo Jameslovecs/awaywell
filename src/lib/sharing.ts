@@ -15,6 +15,7 @@ export function publicSnapshot(t: Trip): Trip {
     airport: '',
     terminal: '',
     departureTime: '',
+    search: undefined,
     activities: t.activities.map((a) => ({ ...a, notes: '', done: false })),
   };
 }

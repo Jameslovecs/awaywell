@@ -1,12 +1,12 @@
 {
   "name": "Awaywell \u2014 Travel planner",
   "short_name": "Awaywell",
-  "description": "Your time away, well planned.",
+  "description": "Flights, hotels, and your travel preferences.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#f7f8fa",
-  "theme_color": "#174d42",
+  "theme_color": "#235a9e",
   "icons": [
     {
       "src": "./icon-192.png",

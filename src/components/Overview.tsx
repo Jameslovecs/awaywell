@@ -8,7 +8,6 @@ import {
   CalendarDays,
   Luggage,
   Wallet,
-  Sparkles,
   MapPin,
   Trash2,
   RefreshCw,
@@ -50,7 +49,7 @@ export function Overview({
       ? [
           {
             icon: Plane,
-            title: 'Start with the journey.',
+            title: 'Review flight options',
             text: 'Compare flight options for your dates and save a shortlist.',
             tab: 'flights',
           },
@@ -59,7 +58,7 @@ export function Overview({
         ? [
             {
               icon: BedDouble,
-              title: 'Find your home away.',
+              title: 'Choose a hotel',
               text: 'Choose a neighborhood, then compare all-in hotel quotes.',
               tab: 'stays',
             },
@@ -67,8 +66,8 @@ export function Overview({
         : [
             {
               icon: CalendarDays,
-              title: 'Make these days your own.',
-              text: 'Check the itinerary, add a class, or leave a little breathing room.',
+              title: 'Build your itinerary',
+              text: 'Add activities, addresses, and travel times.',
               tab: 'itinerary',
             },
           ]),
@@ -112,9 +111,7 @@ export function Overview({
           </span>
           <span>
             Flights
-            <strong>
-              {flight ? (flight.booked ? 'Booked' : 'Choice saved') : 'Ready to explore'}
-            </strong>
+            <strong>{flight ? (flight.booked ? 'Booked' : 'Choice saved') : 'Not selected'}</strong>
           </span>
           <Tag tone={flight ? 'green' : 'neutral'}>
             {trip.offers.filter((o) => o.kind === 'flight').length} quotes
@@ -126,7 +123,7 @@ export function Overview({
           </span>
           <span>
             Your stay
-            <strong>{stay ? (stay.booked ? 'Booked' : 'Choice saved') : 'Find your base'}</strong>
+            <strong>{stay ? (stay.booked ? 'Booked' : 'Choice saved') : 'Not selected'}</strong>
           </span>
           <Tag tone={stay ? 'green' : 'neutral'}>
             {trip.offers.filter((o) => o.kind === 'stay').length} quotes
@@ -139,7 +136,7 @@ export function Overview({
           <span>
             Planned spend<strong>{money(totals.planned, trip.currency)}</strong>
           </span>
-          <small>of {money(trip.budget, trip.currency)}</small>
+          <small>{trip.budget ? `of ${money(trip.budget, trip.currency)}` : 'Set a budget'}</small>
         </button>
         <button onClick={() => navigate('packing')}>
           <span className="stat-icon">
@@ -159,12 +156,7 @@ export function Overview({
       <div className="overview-grid">
         <div>
           <section className="next-move">
-            <div className="inline between">
-              <span className="eyebrow">
-                <Sparkles size={14} /> YOUR PLANNING COMPANION
-              </span>
-              <Tag tone="green">A little guidance</Tag>
-            </div>
+            <h2>Next steps</h2>
             {suggestions.map((s) => (
               <button className="suggestion" key={s.title} onClick={() => navigate(s.tab)}>
                 <s.icon size={22} />
@@ -238,7 +230,7 @@ export function Overview({
           <section className="panel section-spacer">
             <SectionHeading
               title="Trip notes"
-              description="The little details you will be glad you wrote down."
+              description="Addresses, reminders, and booking details."
             />
             <textarea
               className="trip-notes"
@@ -258,9 +250,9 @@ export function Overview({
           <section className="panel weather-card">
             <div className="inline between">
               <CloudSun size={28} />
-              <span className="eyebrow">PACK FOR THE PLACE</span>
+              <span className="eyebrow">WEATHER</span>
             </div>
-            <h3>{trip.destination.name}, a little closer.</h3>
+            <h3>{trip.destination.name} forecast</h3>
             {weather?.days.length ? (
               <>
                 <div className="weather-temperature">
@@ -298,7 +290,7 @@ export function Overview({
                 {trip.destination.lat === 0 && trip.destination.lon === 0
                   ? 'Search and select a city in Edit trip to enable location-based weather.'
                   : daysLeft > 15
-                    ? 'Your forecast will be available closer to departure. For now, plan layers and a little flexibility.'
+                    ? 'Forecasts are available within 16 days of departure.'
                     : 'Load a fresh forecast for your trip and get weather-aware packing suggestions.'}
               </p>
             )}
@@ -328,8 +320,7 @@ export function Overview({
             </p>
           </section>
           <section className="panel section-spacer">
-            <span className="eyebrow">A LOCAL PERSPECTIVE</span>
-            <h3>A good place to start.</h3>
+            <h3>Getting around</h3>
             <p className="muted small">
               {guide?.transport ||
                 'Explore nearby neighborhoods, plan transport, and leave time for a local discovery.'}
@@ -344,15 +335,6 @@ export function Overview({
               </div>
             )}
           </section>
-          <div className="quiet-note">
-            <span className="eyebrow">YOUR TIME AWAY</span>
-            <h3>
-              Not every moment
-              <br />
-              needs a plan.
-            </h3>
-            <p>Leave a little space for the things you didn’t know you were looking for.</p>
-          </div>
         </aside>
       </div>
       <div className="bottom-readiness">

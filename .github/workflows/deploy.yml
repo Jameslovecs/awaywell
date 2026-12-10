@@ -20,9 +20,11 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run check
       - run: npm audit --audit-level=high
       - run: npm run build
+      - run: npm run check
+      - name: Keep the Pages artifact static
+        run: rm -rf dist/server dist/.openai
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request'
         with:

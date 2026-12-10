@@ -1,45 +1,48 @@
 # Architecture
 
-Awaywell is a static React 19 + TypeScript application built with Vite. This architecture intentionally keeps private travel and calendar data on the visitor's device and does not require a backend, paid inference, or account setup.
+Awaywell uses React 19, TypeScript, Vite, and a small Cloudflare Worker. The client handles preferences, ranking, local trips, calendars, and planning. The Worker keeps the live-search credential private and normalizes SerpApi responses. No generative model, cloud visitor database, or account system is involved.
 
-## Modules
+## Search flow
 
-- `src/App.tsx`: navigation, persistence, trip lifecycle, sharing and printable summary.
-- `src/components/`: complete user flows for creation, comparison, calendar, itinerary, packing, budget, airport and settings.
-- `src/lib/model.ts`: versioned Zod schemas, storage reader and external URL sanitization.
-- `src/lib/planner.ts`: itinerary suggestions, reusable packing logic and budget arithmetic.
-- `src/lib/calendar.ts`: ICS import/export, recurrence handling and availability ranking.
-- `src/lib/sharing.ts`: private-field stripping, compressed URL snapshots, validated backups and downloads.
-- `src/lib/weather.ts`: explicit optional Open-Meteo requests, timeouts and session caching.
-- `src/components/CurrencyHelper.tsx`: optional reference-rate conversion with date/source and no transmission of the user's amount.
-- `scripts/build-sw.mjs`: content-versioned offline shell emitted after each build.
+1. `TravelSearch.tsx` collects route/dates/party/area and validated preferences. Airport autocomplete uses a bundled public-domain dataset. Optional short-description parsing produces reviewable form fields.
+2. `search-client.ts` POSTs only the search query to `/api/travel/search`. The Pages mirror targets the primary Site API.
+3. `server/api.ts` validates request size, origin, schema, date horizon, and per-isolate rate/concurrency limits. It checks that the configured provider account is free and has quota. It requests flights and/or hotels independently, so one can succeed when the other fails.
+4. `server/provider.ts` constructs fixed-engine requests and normalizes only supported fields. A five-minute bounded isolate cache reduces duplicate searches. Credentials and raw provider response URLs are not returned.
+5. The browser ranks exact matches ahead of compromises. Time limits use local airport wall times; arrival dates remain visible. A round-trip departure token retrieves return options; a booking token retrieves supported GET booking links.
+6. Hotel property details provide actual rate-level cancellation terms and occupancy. With free cancellation selected, the first three returned properties are checked automatically. Unverified properties remain unverified, never assumed eligible.
+7. Saving creates a local trip with the query and unselected reference quotes. It does not book travel or create budget commitments.
+
+## Preferences and learning
+
+Saved search defaults and an optional choice history live in `awaywell.v1` localStorage. New fields use backward-compatible Zod defaults so old workspaces still load. Learning is off by default, deduplicates repeated saves, and retains at most 100 choices. At least two distinct airline or hotel choices are required for a small ranking boost. Explicit preferred names have a stronger boost. Hard time, stop, cabin, price, rating, amenity, and cancellation limits are never weakened by learned preferences.
+
+## Price semantics
+
+Flight values are kept exactly as supplied and labeled round-trip quotes for the searched party. Until verified with live data, the app does not assert a per-person or party-total basis. Hotel values apply to one room with `ceil(adults / rooms)` occupants; multiple-room availability is not claimed. A verified cancellable offer replaces both the displayed price and provider URL, preventing a refundable label from being attached to a cheaper, unverified rate.
+
+Budget arithmetic remains `base price × units + extras`. Imported search references use one unit and stay unselected. Only a traveler-confirmed selected quote contributes to planned spend. Booked quotes and paid expenses contribute to committed spend. Currency is locked after monetary entries exist.
 
 ## Data ownership
 
-One `awaywell.v1` localStorage object contains trips, busy events and preferences. No visitor data is sent to the static host by application code. A public share link contains a compressed, validated trip snapshot in the URL fragment. Fragment data is not included in HTTP requests to the host; anyone holding the full URL can still read it. Share links are not a secret-encryption mechanism.
+The versioned localStorage object contains trips, busy events, preferences, and optional choice history. Search parameters leave the browser only when a visitor requests a search. Private notes, calendar contents, names, and learned history are not sent to the search API. The provider sees the route, dates, group filters, currency, and search preferences; hotel images may load from Google's image hosts.
 
-The explicit public snapshot excludes notes, quotes, expenses, budgets, packing, pre-trip tasks, departure-terminal details, calendars and preferences. It preserves itinerary titles, places, dates and times. Imported shared copies receive a new local ID and packing list. This is snapshot sharing, not collaboration or synchronization.
+Share links contain a compressed, validated itinerary snapshot in the fragment. They exclude search preferences/history, notes, quotes, expenses, budgets, packing, calendars, and airport details. Anyone holding the link can read its itinerary. Sharing is not live synchronization or encryption.
 
-## Budget invariants
+## Calendar and offline planning
 
-A quote total is `base price × units + total extras`. Flight units are adult round trips; stay units are room-nights; rental units are days. Only one quote per category can be selected. Selected quotes plus expenses form the planned total; only booked selections and paid expenses form committed spend. Saving an unselected quote adds no spend. Planning currency cannot be changed once monetary entries exist.
+`ical.js` expands recurring events, EXDATE, moved/cancelled instances, and embedded timezone definitions. Imports are local snapshots with bounded expansion. Availability ranks overlap and workdays. Timed exports use the destination timezone when known; ambiguous/unknown zones require review.
 
-## Calendar behavior
+The content-versioned service worker caches only generated static assets. API requests and third-party responses are excluded. The Worker bundle embeds the static asset map and serves the same client that is published on Pages.
 
-`ical.js` expands recurring events, EXDATE and overrides. Embedded VTIMEZONE definitions are registered. Transparent and cancelled events are excluded. Travel windows are inclusive calendar dates; busy events have exclusive end instants. Availability ranks by overlap count and then number of normal workdays needed, with configurable days off.
+## Security and operational boundaries
 
-Imports are snapshots, not syncing subscriptions. A changed source calendar should be cleared and re-imported. Events without embedded timezone definitions produce a warning and fall back to local interpretation. Import bounds are enforced to protect the browser from excessive expansion. Timed exports are anchored to UTC using the destination timezone when known; invalid zones and nonexistent DST wall times stay floating with a verification note.
+- Fixed provider engines/hosts; no arbitrary URL proxy. HTTPS-only normalized booking links exclude credential-bearing and provider API URLs.
+- JSON inputs capped at 24 KB; provider search responses capped at 2 MB; server credential only in runtime environment variables.
+- Six API calls/minute per source IP per isolate, four concurrent provider requests, 20 cached responses, and five-minute cache expiry. These are best-effort isolate limits, not a distributed abuse-prevention system. The provider's free-plan quota is the hard no-payment boundary.
+- Provider/account errors are converted to generic messages without raw secret URLs. No application request-body or key logging.
+- React escaping, schema-validated imports, bounded share payloads, HTTP(S)-only manual links, CSP and security headers.
+- No card numbers, passwords, payment forms, account connectors, paid-plan activation, or autonomous booking.
 
-## Security boundaries
+## Remaining product work
 
-- React escapes user text; no `dangerouslySetInnerHTML`, arbitrary script evaluation or third-party HTML injection.
-- Saved outbound booking URLs accept only HTTP(S).
-- Zod validates imported backups and share payloads and drops unknown keys.
-- Share and import input sizes are capped. Validated activity times cannot inject ICS fields.
-- No service credentials exist in this app. `.env*` and build/cache output are ignored.
-- External links use `noopener noreferrer`. No card numbers, passwords, payment forms or account connectors.
-- The data is local, not encrypted at rest. Shared devices/browser extensions can access it. Full backups must be stored privately.
-
-## Extension points not implemented
-
-A production commercial travel marketplace would require separate work for licensed live inventory, provider contracts, OAuth consent and token storage, server-side secrets, cross-device identity/sync, booking lifecycle, refunds/support and operational monitoring. These are not implied by the existing comparison links or local planning tools.
+Real provider verification requires the owner's free API key. Passenger fare basis, direct booking URL behavior, and live hotel terms must be verified against actual results before removing corresponding caveats. Cross-device accounts, OAuth/calendar sync, loyalty integration, multi-room inventory confirmation, child fares, booking lifecycle/support, and distributed monitoring are separate capabilities and are not implemented.

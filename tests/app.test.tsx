@@ -86,7 +86,8 @@ describe('complete product workflows', () => {
   it('creates a real trip through the three-step wizard and persists it', async () => {
     const user = userEvent.setup();
     render(<App />);
-    await user.click(screen.getByRole('button', { name: 'Plan my first trip' }));
+    await user.click(screen.getByRole('button', { name: 'My trips' }));
+    await user.click(screen.getByRole('button', { name: 'Add a trip manually' }));
     await user.click(screen.getByRole('button', { name: 'Continue' }));
     const dep = screen.getByLabelText('Departure', { exact: true });
     fireEvent.change(dep, { target: { value: addDays(today(), 20) } });
@@ -171,7 +172,7 @@ describe('complete product workflows', () => {
   it('finds available calendar dates and carries them into trip creation', async () => {
     const user = userEvent.setup();
     render(<App />);
-    await user.click(screen.getByRole('button', { name: 'My calendar' }));
+    await user.click(screen.getByRole('button', { name: 'Calendar' }));
     await user.click(screen.getByRole('button', { name: 'Block dates manually' }));
     fireEvent.change(screen.getByLabelText('From', { exact: true }), {
       target: { value: addDays(today(), 7) },

@@ -1,4 +1,10 @@
 import { z } from 'zod';
+import {
+  searchPreferencesSchema,
+  defaultSearchPreferences,
+  choiceSchema,
+  searchRequestSchema,
+} from './search-model';
 const text = z.string().max(10000);
 const short = z.string().max(300);
 const date = z
@@ -85,6 +91,7 @@ export const tripSchema = z
     airport: short,
     terminal: short,
     departureTime: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$|^$/),
+    search: searchRequestSchema.optional(),
   })
   .refine((t) => t.end >= t.start && (Date.parse(t.end) - Date.parse(t.start)) / 86400000 <= 60, {
     message: 'Trips must be between 1 and 61 days',
@@ -105,6 +112,9 @@ export const preferencesSchema = z.object({
   networks: z.array(short).max(20),
   packingTemplate: z.array(short).max(100),
   homeDays: z.array(z.number().int().min(0).max(6)).max(7),
+  search: searchPreferencesSchema.default(defaultSearchPreferences),
+  learnFromChoices: z.boolean().default(false),
+  choices: z.array(choiceSchema).max(100).default([]),
 });
 export const storeSchema = z.object({
   version: z.literal(1),
@@ -129,6 +139,9 @@ export const defaultPreferences: Preferences = {
   networks: [],
   packingTemplate: [],
   homeDays: [0, 6],
+  search: defaultSearchPreferences(),
+  learnFromChoices: false,
+  choices: [],
 };
 export const emptyStore = (): AppStore => ({
   version: 1,
