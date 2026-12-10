@@ -25,7 +25,7 @@ jobs:
       - run: npm run check
       - name: Keep the Pages artifact static
         run: rm -rf dist/server dist/.openai
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         if: github.event_name != 'pull_request'
         with:
           path: dist
